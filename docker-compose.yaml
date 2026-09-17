@@ -1,0 +1,78 @@
+# =============================================================
+# SolCuts - Docker Compose (GERADO AUTOMATICAMENTE pelo setup.sh)
+# NÃO EDITE MANUALMENTE — edite services.conf e rode ./setup.sh
+# =============================================================
+
+services:
+  # ---- Metrics API (YouTube / Social Media) ------------------
+  metrics-api:
+    build:
+      context: ./Backend-views-Solana
+      dockerfile: Dockerfile
+    container_name: solcuts-metrics-api
+    ports:
+      - "8005:8002"
+    environment:
+      - YOUTUBE_API_KEY=${YOUTUBE_API_KEY}
+      - APP_API_KEY=${APP_API_KEY}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # ---- Core API (Pools, Entries, Audit Logs) -----------------
+  core-api:
+    build:
+      context: ./solcuts-core-api
+      dockerfile: Dockerfile
+    container_name: solcuts-core-api
+    ports:
+      - "8001:8001"
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-sqlite+aiosqlite:///./solcuts.db}
+      - CORS_ORIGINS=${CORS_ORIGINS:-["http://localhost:3000"]}
+    volumes:
+      - core-api-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # ---- Oracle Agent (Validação + Solana CPI) -----------------
+  oracle:
+    build:
+      context: ./AI_agente-Oracle_colosseum_Hackathon
+      dockerfile: Dockerfile
+    container_name: solcuts-oracle
+    depends_on:
+      metrics-api:
+        condition: service_healthy
+    environment:
+      - METRICS_API_URL=http://metrics-api:8002
+      - APP_API_KEY=${APP_API_KEY}
+      - SOLANA_RPC_URL=${SOLANA_RPC_URL:-https://api.devnet.solana.com}
+      - PROGRAM_ID=${PROGRAM_ID}
+      - ORACLE_PUBLIC_KEY=${ORACLE_PUBLIC_KEY}
+      - ORACLE_PRIVATE_KEY=${ORACLE_PRIVATE_KEY}
+      - TRANSCRIPT_MIN_SCORE=${TRANSCRIPT_MIN_SCORE:-0.70}
+      - FRAME_SIMILARITY_THRESHOLD=${FRAME_SIMILARITY_THRESHOLD:-0.70}
+      - FRAME_MIN_MATCHES=${FRAME_MIN_MATCHES:-3}
+      - FRAME_TOTAL_SAMPLES=${FRAME_TOTAL_SAMPLES:-5}
+      - POLL_INTERVAL_SECONDS=${POLL_INTERVAL_SECONDS:-300}
+      - DATABASE_URL=${ORACLE_DATABASE_URL:-sqlite:///oracle.db}
+      - ALERT_WEBHOOK_URL=${ALERT_WEBHOOK_URL:-}
+    volumes:
+      - oracle-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  core-api-data:
+    driver: local
+  oracle-data:
+    driver: local
