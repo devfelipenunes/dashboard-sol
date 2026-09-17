@@ -33,3 +33,6 @@ env/
 # Project specific
 .opencode/
 services.conf
+
+# Scripts locais que embutem chaves privadas (nunca versionar)
+fix_oracle_key.ts
